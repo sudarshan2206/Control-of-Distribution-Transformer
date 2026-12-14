@@ -9,39 +9,50 @@ TIMESTAMP_COLUMN = "DeviceTimeStamp"
 TARGET_COLUMN = "MOG_A"
 
 
-def _read_timestamped_csv(path: str | Path, timestamp_column: str) -> pd.DataFrame:
-    source = Path(path)
-    if not source.is_file():
-        raise FileNotFoundError(f"CSV file not found: {source}")
-
-    frame = pd.read_csv(source)
+def _validate_timestamped_frame(
+    frame: pd.DataFrame, source_name: str, timestamp_column: str
+) -> pd.DataFrame:
     if timestamp_column not in frame.columns:
         raise ValueError(
-            f"{source.name} must contain a '{timestamp_column}' column."
+            f"{source_name} must contain a '{timestamp_column}' column."
         )
+    frame = frame.copy()
     timestamps = pd.to_datetime(frame[timestamp_column], errors="coerce", utc=True)
     invalid_count = int(timestamps.isna().sum())
     if invalid_count:
         raise ValueError(
-            f"{source.name} contains {invalid_count} invalid or missing timestamps."
+            f"{source_name} contains {invalid_count} invalid or missing timestamps."
         )
     frame[timestamp_column] = timestamps
     if frame[timestamp_column].duplicated().any():
         raise ValueError(
-            f"{source.name} contains duplicate '{timestamp_column}' values; "
+            f"{source_name} contains duplicate '{timestamp_column}' values; "
             "resolve them before merging."
         )
     return frame
 
 
-def merge_sensor_files(
-    overview_path: str | Path,
-    current_voltage_path: str | Path,
+def _read_timestamped_csv(path: str | Path, timestamp_column: str) -> pd.DataFrame:
+    source = Path(path)
+    if not source.is_file():
+        raise FileNotFoundError(f"CSV file not found: {source}")
+    return _validate_timestamped_frame(
+        pd.read_csv(source), source.name, timestamp_column
+    )
+
+
+def merge_sensor_frames(
+    overview: pd.DataFrame,
+    current_voltage: pd.DataFrame,
     timestamp_column: str = TIMESTAMP_COLUMN,
 ) -> pd.DataFrame:
-    """Merge the notebook's two sensor CSVs using a validated timestamp join."""
-    overview = _read_timestamped_csv(overview_path, timestamp_column)
-    current_voltage = _read_timestamped_csv(current_voltage_path, timestamp_column)
+    """Validate and merge in-memory overview and electrical sensor records."""
+    overview = _validate_timestamped_frame(
+        overview, "Overview data", timestamp_column
+    )
+    current_voltage = _validate_timestamped_frame(
+        current_voltage, "CurrentVoltage data", timestamp_column
+    )
     merged = overview.merge(
         current_voltage,
         on=timestamp_column,
@@ -54,6 +65,17 @@ def merge_sensor_files(
             "The sensor files have no matching timestamps; no rows can be merged."
         )
     return merged.sort_values(timestamp_column).reset_index(drop=True)
+
+
+def merge_sensor_files(
+    overview_path: str | Path,
+    current_voltage_path: str | Path,
+    timestamp_column: str = TIMESTAMP_COLUMN,
+) -> pd.DataFrame:
+    """Merge the notebook's two sensor CSVs using a validated timestamp join."""
+    overview = _read_timestamped_csv(overview_path, timestamp_column)
+    current_voltage = _read_timestamped_csv(current_voltage_path, timestamp_column)
+    return merge_sensor_frames(overview, current_voltage, timestamp_column)
 
 
 def make_training_data(

@@ -1,7 +1,11 @@
 import pandas as pd
 import pytest
 
-from transformer_monitor.data import make_training_data, merge_sensor_files
+from transformer_monitor.data import (
+    make_training_data,
+    merge_sensor_files,
+    merge_sensor_frames,
+)
 
 
 def test_merge_sensor_files_joins_by_timestamp_and_sorts(tmp_path):
@@ -45,6 +49,26 @@ def test_merge_rejects_duplicate_timestamps(tmp_path):
 
     with pytest.raises(ValueError, match="duplicate"):
         merge_sensor_files(repeated_path, valid_path)
+
+
+def test_merge_sensor_frames_supports_uploaded_dataframes():
+    overview = pd.DataFrame(
+        {
+            "DeviceTimeStamp": ["2024-01-02", "2024-01-01"],
+            "MOG_A": [1, 0],
+        }
+    )
+    current_voltage = pd.DataFrame(
+        {
+            "DeviceTimeStamp": ["2024-01-01", "2024-01-02"],
+            "VL1": [220, 230],
+        }
+    )
+
+    merged = merge_sensor_frames(overview, current_voltage)
+
+    assert merged["MOG_A"].tolist() == [0, 1]
+    assert merged["VL1"].tolist() == [220, 230]
 
 
 def test_training_data_checks_binary_target_and_coerces_sensor_values():

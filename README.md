@@ -43,6 +43,7 @@ raw accuracy alone.
 ├── ML.ipynb                         # Original exploratory notebook
 ├── README.md
 ├── pyproject.toml                   # Package metadata and dependencies
+├── .streamlit/config.toml            # Light theme and portal colors
 ├── data/
 │   ├── raw/                         # Put downloaded source CSVs here
 │   ├── processed/                   # Merged training dataset output
@@ -50,6 +51,7 @@ raw accuracy alone.
 ├── models/                          # Saved model and comparison metrics
 ├── reports/                         # EDA and prediction outputs
 ├── src/transformer_monitor/
+│   ├── dashboard.py                 # Browser dashboard
 │   ├── analysis.py                  # Dataset summaries and chart
 │   ├── cli.py                       # Command-line interface
 │   ├── data.py                      # CSV merge and training validation
@@ -85,6 +87,31 @@ directly instead:
 
 The install creates the `transformer-monitor` command. The equivalent module
 invocation is `python -m transformer_monitor`.
+
+## Web dashboard
+
+Start the local browser dashboard from the project root:
+
+```powershell
+python -m streamlit run src/transformer_monitor/dashboard.py
+```
+
+Streamlit prints a local URL (usually `http://localhost:8501`) to open in your
+browser. The portal includes:
+
+- **Overview:** sensor trends and MOG_A class balance.
+- **Explore data:** missing-value counts, numeric summaries, correlations,
+  previews, and CSV export.
+- **Train & compare:** run all seven classifiers, inspect holdout metrics, and
+  download the comparison and selected model.
+- **Predictions:** upload new sensor rows and download labeled predictions.
+- **About:** project scope and model safety notes.
+
+Select **Synthetic demo** in the sidebar to try the portal without source data.
+For real data, upload a prepared CSV or upload both source CSVs and let the
+portal validate and merge their timestamps. Model artifacts created by the
+portal are saved under `models/dashboard/`; generated reports and data are
+excluded from Git.
 
 ## Data setup
 
@@ -225,8 +252,8 @@ and report generation.
 
 ## Known limitations and next steps
 
-- The project is batch-oriented: it does not connect to sensors, a database,
-  a live dashboard, or a control network.
+- The dashboard is a local, batch-oriented interface: it does not connect to
+  live sensors, a database, or a control network.
 - The model requires labeled representative readings and independent
   validation before any real-world assessment.
 - The notebook also mentions a separate electrical fault classification
